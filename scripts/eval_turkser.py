@@ -3,7 +3,7 @@
 TURK-SER: 83 amateur speakers read 5 sentences in 8 emotions. Only Angry, Calm, Happy, Sad
 (codes 5, 2, 3, 4) are shared with TurEV, so scores are on those 4 classes.
 
-Scenario A, no retraining: every saved Whisper@12 model in models/ (turev_whisper_small-12,
+Scenario A, no retraining: every saved model in models/ that uses --feature (turev_whisper_small-12,
 multi_*) predicts all TURK-SER clips.
     global   model trained without speaker normalization, features as they are
     spknorm  speaker-normalized model; each TURK-SER speaker is standardized with the mean and
@@ -99,7 +99,7 @@ def scores(y, yp) -> dict:
                for c in LABELS}}
 
 
-def scenario_a(df, X, out: Path) -> None:
+def scenario_a(df, X, out: Path, feature: str = "whisper_small@12") -> None:
     four = df.label.isin(LABELS).to_numpy()
     y = df.label.to_numpy()[four]
     spk = df.speaker.to_numpy()
@@ -108,7 +108,7 @@ def scenario_a(df, X, out: Path) -> None:
     rows, check = [], None
     # models that saw TURK-SER in training would be tested on their own training data: skipped
     models = sorted(p for p in (ROOT / "models").glob("*.joblib")
-                    if joblib.load(p).get("feature") == "whisper_small@12"
+                    if joblib.load(p).get("feature") == feature
                     and "turkser" not in joblib.load(p).get("trained_on", []) and "turkser" not in p.stem)
     for p in models:
         b = joblib.load(p)
@@ -252,7 +252,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     df, X = load_all(args.feature)
     if args.only in (None, "a"):
-        scenario_a(df, X, out)
+        scenario_a(df, X, out, args.feature)
     if args.only in (None, "b1"):
         print("\n== Senaryo B1 hesaplanıyor...")
         scenario_b1(df, X, out)

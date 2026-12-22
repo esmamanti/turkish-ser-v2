@@ -143,13 +143,16 @@ def speaker_normalize(X: np.ndarray, speakers: np.ndarray, ref: np.ndarray) -> n
 
 
 def select_layers(X: np.ndarray, spec: str) -> np.ndarray:
-    """For layer-wise features (n, L, D): "" = last layer, "k" = layer k, "a:b" = mean of layers a..b-1."""
+    """For layer-wise features (n, L, D): "" = last layer, "k" = layer k, "a:b" = mean of layers a..b-1,
+    "all" = every layer kept, flattened to (n, L*D) (for ser.classifiers.LayerWeightedClassifier)."""
     if X.ndim == 2:
         if spec:
             raise SystemExit("This feature has no layers; drop the @ part")
         return X
     if not spec:
         return X[:, -1]
+    if spec == "all":
+        return X.reshape(len(X), -1)
     if ":" in spec:
         a, b = (int(v) for v in spec.split(":"))
         return X[:, a:b].mean(axis=1)

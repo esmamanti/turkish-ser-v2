@@ -64,3 +64,60 @@ class ScorePassThrough(BaseEstimator, ClassifierMixin):
 
     def predict(self, X):
         return self.classes_[np.argmax(self.predict_proba(X), axis=1)]
+
+
+class LayerWeightedClassifier(BaseEstimator, ClassifierMixin):
+    """Linear classifier on a learned weighted sum of encoder layers (as in the SUPERB benchmark).
+
+    Input is (n, L*D) from select_layers(..., "all"). Each layer is standardized, the layers are
+    mixed with softmax weights that are learned together with a linear softmax head, and classes
+    are balanced in the loss. Trained with PyTorch (full batch, Adam); the trained weights are kept
+    as numpy arrays, so a saved model predicts without torch.
+    """
+
+    def __init__(self, n_layers=13, weight_decay=1e-3, epochs=300, lr=1e-2, seed=0):
+        self.n_layers = n_layers
+        self.weight_decay = weight_decay
+        self.epochs = epochs
+        self.lr = lr
+        self.seed = seed
+
+    def _layers(self, X):
+        X = np.asarray(X, dtype=np.float32)
+        return X.reshape(len(X), self.n_layers, -1)
+
+    def fit(self, X, y, sample_weight=None):
+        import torch
+
+        torch.manual_seed(self.seed)
+        H = self._layers(X)
+        self.mean_ = H.mean(axis=0)
+        self.std_ = np.where(H.std(axis=0) > 1e-6, H.std(axis=0), 1.0)
+        H = (H - self.mean_) / self.std_
+        self.classes_, yi = np.unique(np.asarray(y), return_inverse=True)
+        counts = np.bincount(yi, minlength=len(self.classes_))
+        cw = torch.tensor(len(yi) / (len(self.classes_) * counts), dtype=torch.float32)
+        Ht, yt = torch.tensor(H), torch.tensor(yi)
+        logits_w = torch.zeros(self.n_layers, requires_grad=True)
+        head = torch.nn.Linear(H.shape[2], len(self.classes_))
+        opt = torch.optim.Adam([logits_w, *head.parameters()], lr=self.lr)
+        loss_fn = torch.nn.CrossEntropyLoss(weight=cw)
+        for _ in range(self.epochs):
+            opt.zero_grad()
+            mix = torch.einsum("l,nld->nd", torch.softmax(logits_w, 0), Ht)
+            loss = loss_fn(head(mix), yt) + self.weight_decay * head.weight.pow(2).sum()
+            loss.backward()
+            opt.step()
+        self.layer_weights_ = torch.softmax(logits_w, 0).detach().numpy()
+        self.coef_ = head.weight.detach().numpy()
+        self.intercept_ = head.bias.detach().numpy()
+        return self
+
+    def predict_proba(self, X):
+        H = (self._layers(X) - self.mean_) / self.std_
+        z = np.einsum("l,nld->nd", self.layer_weights_, H) @ self.coef_.T + self.intercept_
+        e = np.exp(z - z.max(axis=1, keepdims=True))
+        return e / e.sum(axis=1, keepdims=True)
+
+    def predict(self, X):
+        return self.classes_[np.argmax(self.predict_proba(X), axis=1)]
