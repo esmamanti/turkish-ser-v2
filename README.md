@@ -303,4 +303,27 @@ Aşağıdaki sonuçların hepsi dev setinde; yeni test klipleriyle doğrulanmas�
 
 Ayrıntılar: [`docs/deney_notlari.md`](docs/deney_notlari.md#tur-4-çok-dilli-eğitim-ve-metin-dev-60-satır).
 
+## 6. Türkçe ikinci test seti (TURK-SER) ve son denemeler
+
+TURK-SER (Eriş vd. 2026) yazarlardan istek üzerine alındı: 83 amatör konuşmacı, 5 sabit
+cümle, 8 duygu; TurEV ile ortak 4 sınıfta 1.311 kayıt. Ses dosyaları paylaşılamaz, repoda yok.
+Böylece modelleri ilk kez çok konuşmacılı ikinci bir Türkçe veride ölçebildik. Aynı turda iki
+yöntem daha denendi: 13 Whisper katmanını ağırlıklı birleştirmek ve LoRA ile fine-tuning.
+
+![Modeller üç test setinde](docs/img/round5_summary.png)
+
+- **Okunan konuşma ile doğal konuşma ayrı şeyler.** TURK-SER'de en iyisi yalnız TURK-SER
+  ile eğitmek (0.80), dizi kliplerinde ise TurEV + MELD (0.75). TURK-SER ile eğitilen model
+  dizilerde çöküyor (0.28); ikisini karıştırmak ikisinde de birinciliği kaybettiriyor.
+- **Konuşmacı normalizasyonu TURK-SER'de şart.** Normalizasyonsuz modeller her kayda "Üzgün"
+  diyor (0.26–0.38); normalizasyonla 0.65–0.70. Her konuşmacı bütün duyguları okuduğu için
+  referans dengeli; dizilerde ise bir konuşmacı tek duyguda kaldığından normalizasyon bozuluyordu.
+- **Çok konuşmacı daha iyi genelliyor.** TURK-SER ile eğitip TurEV'de test (0.58) daha az kaybediyor
+  (−0.09) tersinden (TurEV → TURK-SER 0.65, −0.15).
+- **Katman birleştirme ve LoRA kazanç vermedi.** İkisi de TURK-SER'de eşit, dizi kliplerinde
+  geride (0.59 ve 0.65). Bu problemde darboğaz model değil, eğitim verisinin türü.
+
+Ana model değişmedi: **TurEV + MELD, dondurulmuş Whisper katman 12 + LogReg.**
+Bütün tablolar: [`docs/deney_notlari.md`](docs/deney_notlari.md), "Tur 5".
+
 Tüm özet tablolar ve grafikler: [`docs/results/`](docs/results/).

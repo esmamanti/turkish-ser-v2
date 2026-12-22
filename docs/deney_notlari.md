@@ -339,10 +339,152 @@ TurEV LOSO (Whisper@12, normalizasyonsuz): yalnız TurEV 0.543 ± 0.081, + MELD 
 - Asıl ayar önceden seçildiği için **TurEV + MELD ana model olarak kaldı.** Hangisinin daha iyi
   olduğunu yeni test klipleri gösterecek.
 
+Sonraki adımlar için Tur 5'in sonuna bakın.
+
+
+## Tur 5: TURK-SER, katman birleştirme ve LoRA (TurEV + MELD)
+
+### TURK-SER
+
+TURK-SER (Eriş, Güneş Eriş ve Akbal 2026, IJIEA) yazarlardan istek üzerine alındı; ses
+dosyaları paylaşılamaz ve repoya konmaz. 2.547 kayıt, 83 konuşmacı (sayfada 90 katılımcı
+yazıyor), 5 sabit cümle, 8 duygu. Kayıtlar yazarlar tarafından gürültüden arındırılmış ve
+sessizlikleri kırpılmış. Dosya adı `<duygu>_<cümle A-E>_<konuşmacı>.wav`; duygu kodları
+veri seti sayfasına göre 1 Nötr, 2 Sakin, 3 Mutlu, 4 Üzgün, 5 Kızgın, 6 Korku, 7 İğrenme,
+8 Şaşkınlık. TurEV ile ortak 4 sınıf (2, 3, 4, 5): 1.311 klip.
+Kodlar: `prepare_extra.py turkser`, `eval_turkser.py` (senaryo A, B1, B2, C).
+
+**Senaryo A: kayıtlı modeller TURK-SER'de, yeniden eğitim yok** (macro-F1)
+
+| Model | konuşmacı norm. | global |
+| --- | --- | --- |
+| TurEV + MELD + CREMA-D | **0.695** | 0.380 |
+| TurEV + MELD | 0.662 | 0.356 |
+| TurEV (augmentation) | 0.658 | 0.244 |
+| Yalnız TurEV | 0.651 | 0.262 |
+| TurEV + MELD + ShEMO | 0.649 | 0.276 |
+| TurEV + MELD, 13 katman birleşimi | 0.649 | 0.449 |
+| TurEV + MELD, LoRA | 0.643 | 0.404 |
+
+- Global modeller neredeyse her kayda "Üzgün" diyor (Üzgün recall 0.92–0.99). Konuşmacı
+  normalizasyonu bunu düzeltiyor: TURK-SER'de her konuşmacı her duyguyu okuduğu için
+  konuşmacının referansı dengeli. Dizi kliplerinde ise bir konuşmacı çoğunlukla tek duyguda
+  kaldığı için normalizasyon bozuluyordu. Aynı kural iki veride.
+- Okunan konuşma testinde oyunculu CREMA-D en iyisi; dizi kliplerinde ise MELD. Farklar küçük
+  (0.03–0.04) ama yön tutarlı.
+
+**Kod kontrolü:** yalnız-TurEV modeli (konuşmacı norm., 8 kodla normalize) her kodu neye benzetiyor
+(satır oranları). Kod 4 "Üzgün" oranı en yüksek kod (0.50; sonraki kod 2: 0.28); kod 1 Sakin'e
+(0.64), kod 6 Kızgın'a (0.47) gidiyor. Sonradan veri seti sayfası kodları doğruladı.
+
+| Kod | Kızgın | Mutlu | Sakin | Üzgün |
+| --- | --- | --- | --- | --- |
+| 1 Nötr | 0.13 | 0.05 | 0.64 | 0.18 |
+| 2 Sakin | 0.04 | 0.09 | 0.59 | 0.28 |
+| 3 Mutlu | 0.07 | 0.78 | 0.07 | 0.08 |
+| 4 Üzgün | 0.02 | 0.03 | 0.45 | 0.50 |
+| 5 Kızgın | 0.67 | 0.14 | 0.17 | 0.03 |
+| 6 Korku | 0.47 | 0.18 | 0.15 | 0.20 |
+| 7 İğrenme | 0.30 | 0.08 | 0.40 | 0.22 |
+| 8 Şaşkınlık | 0.33 | 0.41 | 0.11 | 0.15 |
+
+**Senaryo B1: yalnız TURK-SER ile eğitim ve test** (5 kat, Whisper@12 + LogReg)
+
+| Bölme | normalizasyonsuz | konuşmacı norm. |
+| --- | --- | --- |
+| Konuşmacıdan bağımsız (GroupKFold) | 0.701 ± 0.022 | **0.802 ± 0.023** |
+| Rastgele (makaledeki gibi) | 0.733 ± 0.039 | 0.802 ± 0.025 |
+
+Rastgele bölmenin avantajı normalizasyonsuz 0.03 puan (aynı konuşmacıyı eğitimde görmek);
+normalizasyonla kayboluyor. Makale 5 sınıfta tam fine-tuning ve rastgele bölmeyle %85 doğruluk
+bildiriyor; sınıflar ve yöntem farklı, doğrudan karşılaştırılamaz.
+
+**Senaryo B2: TURK-SER'e başka veri eklemek** (test: görülmemiş TURK-SER konuşmacıları, aynı 5 kat)
+
+| Eğitim | normalizasyonsuz | konuşmacı norm. |
+| --- | --- | --- |
+| Yalnız TURK-SER | **0.708** | **0.804** |
+| + TurEV | 0.675 | 0.791 |
+| + TurEV + MELD | 0.645 | 0.775 |
+
+MELD eklenince konuşmacı norm. skoru 5 katın 5'inde de düştü (kat başına 0.02–0.04).
+
+**Senaryo C: TURK-SER ile eğit, TurEV'de test** (TurEV'in 5 LOSO test konuşmacısı)
+
+| | global | konuşmacı norm. |
+| --- | --- | --- |
+| TURK-SER → TurEV | 0.437 | 0.580 |
+| TurEV LOSO (karşılaştırma) | 0.543 | ≈0.67 |
+
+İki yön birlikte (konuşmacı norm.): TurEV → TURK-SER 0.65 (TURK-SER'in kendi skoru 0.80,
+kayıp 0.15); TURK-SER → TurEV 0.58 (TurEV'in kendi skoru 0.67, kayıp 0.09). Klip sayısı daha az
+ama 14 kat fazla konuşmacısı olan TURK-SER daha iyi genelliyor; test setleri farklı olduğu için
+yaklaşık bir karşılaştırma. Global modeller birbirinin aynası: TurEV modeli TURK-SER'e "Üzgün",
+TURK-SER modeli TurEV'e "Kızgın" diyor (Kızgın recall 0.87, Üzgün 0.18).
+
+**TURK-SER'li modeller dizi kliplerinde** (müziksiz, pencere, global)
+
+| Model | Macro-F1 | Kızgın / Sakin / Üzgün recall |
+| --- | --- | --- |
+| TurEV + MELD | **0.75** | 0.95 / 0.45 / 0.79 |
+| TurEV + MELD + TURK-SER | 0.66 | 0.95 / 0.55 / 0.52 |
+| Yalnız TURK-SER | 0.28 | 0.25 / 0.73 / 0.10 |
+
+TurEV LOSO: TurEV + MELD + TURK-SER 0.535 ± 0.070 (yalnız TurEV 0.550, TurEV + MELD 0.493);
+TURK-SER, MELD'in TurEV'deki kaybının çoğunu geri getiriyor.
+
+### Katman birleştirme (`scripts/layer_fusion.py`)
+
+13 Whisper katmanının öğrenilen ağırlıklı toplamı + doğrusal katman (SUPERB tarzı), L2 gücü iç
+çapraz doğrulamayla (0.01 / 0.03 / 0.1 / 0.3). İlk denemede L2 sabit 0.001 bırakıldı ve model
+ezberledi (LOSO 0.37 / 0.42); aşağıdaki sonuçlar seçimli sürüm.
+
+| Test | Katman 12 + LogReg | 13 katman birleşimi |
+| --- | --- | --- |
+| TurEV LOSO, yalnız TurEV | **0.543** | 0.406 |
+| TurEV LOSO, TurEV + MELD | 0.493 | 0.491 |
+| Dizi klipleri, müziksiz pencere | **0.75** | 0.59 |
+| TURK-SER, konuşmacı norm. | 0.66 | 0.65 |
+
+TurEV + MELD ile öğrenilen ağırlıklar: katman 7 0.48, katman 11 0.21, katman 8 0.09, katman 12
+0.05. Doğal veriyle model orta katmana yöneldi (yalnız TurEV taramasında en iyi katman 12'ydi),
+ama bu sınıflandırmaya yansımadı. **Bırakıldı.**
+
+### LoRA ile fine-tuning, TurEV + MELD (Kaggle T4)
+
+`notebooks/kaggle_lora_meld.ipynb`: MELD Kaggle içinde Hugging Face'ten iner; Whisper-small,
+r=8, alpha 16, 12 katmanın q/v projeksiyonları, 2 epoch, TurEV + MELD'in tamamı. Ardından
+adaptörlü kodlayıcıdan katman 12 özellikleri + LogReg (`whisper_small_lora_meld@12`).
+Adaptör TurEV'in tamamını gördüğü için TurEV LOSO geçerli değil; yalnız dizi klipleri ve TURK-SER.
+
+| Test | Dondurulmuş Whisper | LoRA |
+| --- | --- | --- |
+| Dizi klipleri, müziksiz pencere | **0.75** | 0.65 |
+| Dizi klipleri, ham pencere | **0.81** | 0.61 |
+| TURK-SER, konuşmacı norm. | 0.66 | 0.64 |
+
+LoRA, Sakin–Üzgün sınırını Sakin tarafına kaydırdı (Sakin recall 0.45 → 0.73, Üzgün 0.79 → 0.45),
+ayrımı iyileştirmedi. Doğrulama seti olmadan epoch sabit 2'ydi. Yalnız TurEV ile yapılan Tur 3
+LoRA'sı da kazanç vermemişti. **Bırakıldı.**
+
+### Genel sonuç
+
+| Model | TURK-SER (yeni konuşmacılar) | TurEV LOSO | Dizi klipleri |
+| --- | --- | --- | --- |
+| Yalnız TurEV | 0.65 | **0.55** | 0.49 |
+| **TurEV + MELD** | 0.66 | 0.49 | **0.75** |
+| Yalnız TURK-SER | **0.80** | – | 0.28 |
+| TurEV + MELD + TURK-SER | 0.78 | 0.54 | 0.66 |
+| TurEV + MELD, 13 katman | 0.65 | 0.49 | 0.59 |
+| TurEV + MELD, LoRA | 0.64 | – | 0.65 |
+
+TURK-SER sütunu konuşmacı normalizasyonlu (TURK-SER ile eğitilenlerde görülmemiş konuşmacı
+katları, B1/B2); diğer iki sütun global. Her sütunda o teste en çok benzeyen eğitim verisi
+kazanıyor; yöntem değişiklikleri (metin, katman birleştirme, LoRA, emotion2vec+) veriyi
+geçemedi. Ana model değişmedi: **TurEV + MELD, dondurulmuş Whisper katman 12 + LogReg**.
+
 ### Sonraki adımlar
 
-- Yeni, hiç bakılmamış test klipleri (özellikle sakin ve mutlu sahneler).
-- Daha fazla doğal veri: URDU (talk show),
-  MSP-Podcast (akademik lisans), TurES / TURK-SER (e-posta ile istendi).
-- Türkçe dizi/podcast sesini emotion2vec+ ve bir LLM'in uyuştuğu parçalarla otomatik
-  etiketleyip eğitime eklemek.
+- Yeni, hiç bakılmamış dizi klipleri (özellikle sakin ve mutlu sahneler); dev seti 60 satır.
+- Daha fazla doğal veri: MSP-Podcast (kurum imzalı akademik lisans), TurES (henüz istenmedi; eski e-posta adresi geçersiz).
+- Türkçe dizi/podcast sesini otomatik etiketleyip (emotion2vec+ ve LLM uyuşması) eğitime eklemek.
