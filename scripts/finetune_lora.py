@@ -28,6 +28,12 @@ Modes:
     python scripts/finetune_lora.py --mode loso --device cuda                     # Whisper
     python scripts/finetune_lora.py --model-id audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim --mode loso --device cuda
     python scripts/finetune_lora.py --mode final --epochs 4 --device cuda
+    python scripts/finetune_lora.py --mode final --extra meld --epochs 2 --device cuda   # TurEV + MELD
+
+--extra adds other corpora (configs/<name>.yaml, e.g. meld, turkser) to the training clips of
+every fold and of the final model; they are never used for validation or testing. Their
+speakers get a "<corpus>:" prefix, so they cannot collide with TurEV speakers.
+--limit N trains on at most N random clips (quick check that everything runs).
 
 Requires: pip install peft transformers torch
 """
@@ -263,6 +269,8 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--name", help="output name (default: <dataset>_<model>_lora_r<r>)")
+    ap.add_argument("--extra", nargs="*", default=[], help="extra corpora for training (configs/<name>.yaml)")
+    ap.add_argument("--limit", type=int, help="train on at most this many random clips (quick check)")
     ap.add_argument("--tiny-test", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
 
@@ -274,7 +282,23 @@ def main() -> None:
     df = read_manifest(ROOT / cfg["manifest"])
     if "aug" not in df.columns:
         df["aug"] = "orig"
+    df["corpus"] = cfg["name"]
+    frames = [df]
+    for e in args.extra:
+        ecfg = yaml.safe_load(open(ROOT / "configs" / f"{e}.yaml", encoding="utf-8"))
+        d = read_manifest(ROOT / ecfg["manifest"])
+        d = d[d.label.isin(labels)].copy()
+        d["speaker"] = e + ":" + d.speaker.astype(str)
+        d["aug"], d["corpus"] = "orig", e
+        frames.append(d)
+        print(f"+ {e}: {len(d)} klip, {d.speaker.nunique()} konuşmacı (yalnız eğitimde)", flush=True)
+    df = pd.concat(frames, ignore_index=True)
+    is_main = (df.corpus == cfg["name"]).to_numpy()
     orig = (df.aug == "orig").to_numpy()
+    rng = np.random.default_rng(args.seed)
+
+    def limit(idx):
+        return np.sort(rng.choice(idx, args.limit, replace=False)) if args.limit and len(idx) > args.limit else idx
     y_all = df.label.map({l: i for i, l in enumerate(labels)}).to_numpy()
     spk = df.speaker.astype(str).to_numpy()
     if args.tiny_test:
@@ -283,11 +307,12 @@ def main() -> None:
         fe = AutoFeatureExtractor.from_pretrained(args.model_id)
     ln = not args.no_loudness_norm
     mk = lambda idx: Clips(df.path.to_numpy()[idx], y_all[idx], fe, whisper, ln)  # noqa: E731
-    name = args.name or f"{cfg['name']}_{short_name(args.model_id)}_lora_r{args.r}"
+    tag = "+".join([cfg["name"], *args.extra])
+    name = args.name or f"{tag}_{short_name(args.model_id)}_lora_r{args.r}"
     print(f"{args.model_id} -> {name}", flush=True)
 
     if args.mode == "final":
-        idx = np.arange(len(df))
+        idx = limit(np.arange(len(df)))
         model, _ = train_fold(args, mk(idx), None, y_all[idx], len(labels), args.device)
         out = ROOT / "models" / "lora" / name
         model.model.save_pretrained(out)  # LoRA adapter only (a few MB)
@@ -310,16 +335,16 @@ def main() -> None:
         # One training speaker (rotating, never a train-only one) picks the best epoch
         cand = [s for s in tr_spk if s not in train_only]
         val_spk = cand[fold["fold"] % len(cand)]
-        te = np.where(np.isin(spk, test_spk) & orig)[0]
-        tr = np.where(np.isin(spk, tr_spk) & (spk != val_spk))[0]
-        va = np.where((spk == val_spk) & orig)[0]
+        te = np.where(np.isin(spk, test_spk) & orig & is_main)[0]
+        tr = limit(np.where((np.isin(spk, tr_spk) & (spk != val_spk) & is_main) | ~is_main)[0])
+        va = np.where((spk == val_spk) & orig & is_main)[0]
         print(f"fold {fold['fold']} | test {test_spk} | val {val_spk} | train {len(tr)} clips", flush=True)
         model, best_ep = train_fold(args, mk(tr), mk(va), y_all[tr], len(labels), args.device)
         print(f"  best epoch {best_ep}", flush=True)
 
         # Head predictions on the test speaker; embeddings of train (orig) + test for the probes
         P_te, E_te = infer(model, loader(mk(te), args.batch_size, False, args.workers), args.device)
-        tr_orig = np.where(np.isin(spk, tr_spk) & orig)[0]
+        tr_orig = limit(np.where(((np.isin(spk, tr_spk) & is_main) | ~is_main) & orig)[0])
         _, E_tr = infer(model, loader(mk(tr_orig), args.batch_size, False, args.workers), args.device)
         preds["head"][te] = np.array(labels, dtype=object)[P_te.argmax(1)]
         for key, z in (("probe", True), ("probe_glob", False)):
