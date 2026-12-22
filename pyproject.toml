@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "turkish-ser"
+version = "0.1.0"
+description = "Turkish speech emotion recognition: classic, deep and pretrained approaches"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pandas",
+    "soundfile",
+    "librosa",
+    "scikit-learn",
+    "pyyaml",
+    "joblib",
+    "tqdm",
+    "opensmile",
+    "matplotlib",
+    "scipy",
+]
+
+[project.optional-dependencies]
+deep = ["torch", "torchaudio", "funasr", "huggingface_hub", "transformers"]
+diar = ["sherpa-onnx"]
+pyannote = ["pyannote.audio", "demucs"]
+lora = ["peft", "transformers", "torch"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
