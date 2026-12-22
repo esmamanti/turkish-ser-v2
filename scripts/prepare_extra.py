@@ -14,6 +14,12 @@ Corpora (both are downloaded from Hugging Face mirrors, stay in data/, never pus
     kazemo   KazEmoTTS, Kazakh (Turkic), 3 professional narrators, read studio speech (CC BY-NC 4.0)
              huggingface.co/datasets/issai/KazEmoTTS, EmoKaz.zip (10.5 GB; only the chosen clips are unpacked)
              angry -> Angry, happy -> Happy, neutral -> Calm, sad -> Sad   (scared, surprised dropped)
+    turkser  TURK-SER, Turkish, 83 amateur speakers, 5 sentences read in 8 emotions (shared by the authors
+             on request; not redistributable). Read from a local folder (--src), never downloaded.
+             File name <emotion>_<sentence A-E>_<speaker>[_<take>].wav. Emotion codes follow RAVDESS:
+             2 Calm, 3 Happy, 4 Sad, 5 Angry used; 1 neutral, 6 fear, 7 disgust, 8 surprise kept only
+             in turkser_all.csv. The paper (Eriş et al. 2026) names 2, 3, 5, 7, 8; codes 1, 4, 6 are
+             inferred from RAVDESS and checked with eval_turkser.py.
     shemo    ShEMO, Persian, 87 speakers, semi-natural radio plays        (free for academic use)
              downloaded from github.com/mansourehk/ShEMO (female.zip, male.zip)
              A -> Angry, H -> Happy, N -> Calm, S -> Sad                (F fear, W surprise dropped)
@@ -75,6 +81,50 @@ def cremad(raw: Path, repo: str) -> pd.DataFrame:
 
 KAZEMO_MAP = {"angry": "Angry", "happy": "Happy", "neutral": "Calm", "sad": "Sad"}
 AUDIO_EXT = (".wav", ".flac", ".mp3", ".ogg")
+
+
+TURKSER_CODES = {"1": "Notr", "2": "Calm", "3": "Happy", "4": "Sad", "5": "Angry",
+                 "6": "Korku", "7": "Igrenme", "8": "Saskinlik"}
+
+
+def turkser(src: Path) -> None:
+    """Copy TURK-SER into data/processed/turkser_16k and write two manifests and configs.
+
+    turkser_all  all 8 emotion codes (label = code name), used for feature extraction and the code check
+    turkser      the 4 classes shared with TurEV (Angry, Calm, Happy, Sad), used for training and testing
+    The originals in --src are only read.
+    """
+    proc = ROOT / "data" / "processed" / "turkser_16k"
+    rows = []
+    files = sorted(src.glob("*.wav"))
+    if not files:
+        raise SystemExit(f"{src} içinde wav yok; --src ile TURK-SER klasörünü ver")
+    for p in tqdm(files, desc="TURK-SER"):
+        m = re.fullmatch(r"(\d)_([A-E])_(\d+)(?:_(\d+))?", p.stem)
+        if not m or m.group(1) not in TURKSER_CODES:
+            print(f"  ! atlandı: {p.name}")
+            continue
+        y = load_audio(p, sr=SR)
+        dst = proc / f"{m.group(1)}_{TURKSER_CODES[m.group(1)]}" / p.name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        sf.write(dst, y, SR)
+        rows.append({"path": dst.relative_to(ROOT).as_posix(), "speaker": f"turkser_{int(m.group(3)):02d}",
+                     "label": TURKSER_CODES[m.group(1)], "word": m.group(2), "duration": round(len(y) / SR, 2),
+                     "dataset": "turkser", "code": int(m.group(1))})
+    man = pd.DataFrame(rows).sort_values("path").reset_index(drop=True)
+    for name, df, labels in (("turkser_all", man, list(TURKSER_CODES.values())),
+                             ("turkser", man[man.label.isin(LABELS)].reset_index(drop=True), LABELS)):
+        man_path = ROOT / "data" / "manifests" / f"{name}.csv"
+        man_path.parent.mkdir(parents=True, exist_ok=True)
+        df.to_csv(man_path, index=False)
+        cfg = {"processed_dir": proc.relative_to(ROOT).as_posix(), "manifest": man_path.relative_to(ROOT).as_posix(),
+               "sample_rate": SR, "labels": labels, "name": name, "features_dir": "data/features",
+               "results_dir": "results", "neutral_label": "Calm"}
+        (ROOT / "configs" / f"{name}.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True),
+                                                     encoding="utf-8")
+        print(f"  {name}: {len(df)} klip, {df.speaker.nunique()} konuşmacı, {df.label.value_counts().to_dict()}")
+    print("\nsonraki: python scripts/extract_features.py --config configs/turkser_all.yaml "
+          "--feature whisper_small --loudness-norm --device cuda")
 
 
 def kazemo(raw: Path, repo: str, per_class: int) -> pd.DataFrame:
@@ -192,7 +242,8 @@ def meld(raw: Path, repo: str, splits: list[str]) -> pd.DataFrame:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("corpus", choices=["cremad", "meld", "shemo", "kazemo"])
+    ap.add_argument("corpus", choices=["cremad", "meld", "shemo", "kazemo", "turkser"])
+    ap.add_argument("--src", default=r"D:\TURKSER_Dataset", help="turkser only: folder with the TURK-SER wav files")
     ap.add_argument("--per-class", type=int, default=1500, help="most clips kept per emotion")
     ap.add_argument("--min-sec", type=float, default=0.6)
     ap.add_argument("--max-sec", type=float, default=12.0)
@@ -203,6 +254,9 @@ def main() -> None:
     args = ap.parse_args()
 
     name = args.corpus
+    if name == "turkser":
+        turkser(Path(args.src))
+        return
     raw = ROOT / "data" / "raw" / name
     proc = ROOT / "data" / "processed" / f"{name}_16k"
     print(f"== {name}: indiriliyor -> {raw}")
