@@ -8,8 +8,10 @@ multi_*) predicts all TURK-SER clips.
     global   model trained without speaker normalization, features as they are
     spknorm  speaker-normalized model; each TURK-SER speaker is standardized with the mean and
              std of their own 4-class clips (they read every emotion, so the reference is balanced)
-  Code check: the TurEV-only model's predictions for all 8 codes. If code 4 is mostly "Sad",
-  the RAVDESS-style code reading (4 = sad) is supported.
+  Code check: the TurEV-only speaker-normalized model's predictions for all 8 codes (each speaker
+  normalized with all 8 of their emotions, so no code is favoured). If code 4 is mostly "Sad",
+  the RAVDESS-style code reading (4 = sad) is supported. The global model is not used: on
+  TURK-SER it calls almost everything "Sad".
 
 Scenario B1, train and test on TURK-SER only (Whisper@12 + LogReg, C by inner GroupKFold):
     speaker-independent  5-fold GroupKFold over speakers (test speakers never seen)
@@ -91,6 +93,7 @@ def scenario_a(df, X, out: Path) -> None:
     y = df.label.to_numpy()[four]
     spk = df.speaker.to_numpy()
     Xn = speaker_normalize(X, spk, four)  # reference: each speaker's own 4-class clips
+    Xn_all = speaker_normalize(X, spk, np.ones(len(df), dtype=bool))  # for the code check: all 8 codes
     rows, check = [], None
     models = sorted(p for p in (ROOT / "models").glob("*.joblib")
                     if joblib.load(p).get("feature") == "whisper_small@12")
@@ -99,9 +102,10 @@ def scenario_a(df, X, out: Path) -> None:
         for kind, model, feats in (("global", b["global_model"], X), ("spknorm", b["speaker_model"], Xn)):
             yp_all = model.predict(feats)
             rows.append({"model": p.stem.replace("turev_", ""), "mod": kind, **scores(y, yp_all[four])})
-            if p.stem == "turev_whisper_small-12" and kind == "global":
-                check = pd.crosstab(df.code.map(CODE_NAMES), pd.Series(yp_all, name="tahmin").map(TR),
-                                    normalize="index").round(2)
+        if p.stem == "turev_whisper_small-12":
+            yp_check = b["speaker_model"].predict(Xn_all)
+            check = pd.crosstab(df.code.map(CODE_NAMES), pd.Series(yp_check, name="tahmin").map(TR),
+                                normalize="index").round(2)
     a = pd.DataFrame(rows).sort_values("macro_f1", ascending=False)
     a.to_csv(out / "senaryo_a.csv", index=False)
     print(f"\n== Senaryo A: kayıtlı modeller TURK-SER'de ({int(four.sum())} klip, "
@@ -109,7 +113,7 @@ def scenario_a(df, X, out: Path) -> None:
     print(a.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
     if check is not None:
         check.to_csv(out / "kod_kontrol.csv")
-        print("\n== Kod kontrolü: yalnız TurEV modeli (global) her kodu neye benzetiyor? (satır oranları)")
+        print("\n== Kod kontrolü: yalnız TurEV modeli (konuşmacı norm., 8 kodla) her kodu neye benzetiyor? (satır oranları)")
         print(check.to_string())
 
 
