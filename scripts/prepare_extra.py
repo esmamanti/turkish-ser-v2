@@ -18,8 +18,9 @@ Corpora (both are downloaded from Hugging Face mirrors, stay in data/, never pus
              on request; not redistributable). Read from a local folder (--src), never downloaded.
              File name <emotion>_<sentence A-E>_<speaker>[_<take>].wav. Emotion codes follow RAVDESS:
              2 Calm, 3 Happy, 4 Sad, 5 Angry used; 1 neutral, 6 fear, 7 disgust, 8 surprise kept only
-             in turkser_all.csv. The paper (Eriş et al. 2026) names 2, 3, 5, 7, 8; codes 1, 4, 6 are
-             inferred from RAVDESS and checked with eval_turkser.py.
+             in turkser_all.csv. Codes as given on the dataset page: 1 Neutral, 2 Calm, 3 Happy, 4 Sad,
+             5 Angry, 6 Fearful, 7 Disgusted, 8 Surprised. The audio was denoised and silence-trimmed
+             by the authors.
     shemo    ShEMO, Persian, 87 speakers, semi-natural radio plays        (free for academic use)
              downloaded from github.com/mansourehk/ShEMO (female.zip, male.zip)
              A -> Angry, H -> Happy, N -> Calm, S -> Sad                (F fear, W surprise dropped)

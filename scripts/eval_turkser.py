@@ -9,8 +9,8 @@ multi_*) predicts all TURK-SER clips.
     spknorm  speaker-normalized model; each TURK-SER speaker is standardized with the mean and
              std of their own 4-class clips (they read every emotion, so the reference is balanced)
   Code check: the TurEV-only speaker-normalized model's predictions for all 8 codes (each speaker
-  normalized with all 8 of their emotions, so no code is favoured). If code 4 is mostly "Sad",
-  the RAVDESS-style code reading (4 = sad) is supported. The global model is not used: on
+  normalized with all 8 of their emotions, so no code is favoured). The codes are confirmed by
+  the dataset page (4 = Sad); the table shows how the model sees the 4 emotions it was not trained on. The global model is not used: on
   TURK-SER it calls almost everything "Sad".
 
 Scenario B1, train and test on TURK-SER only (Whisper@12 + LogReg, C by inner GroupKFold):
@@ -62,8 +62,8 @@ from ser.dataset import read_manifest  # noqa: E402
 LABELS = ["Angry", "Calm", "Happy", "Sad"]
 HIGH = {"Angry", "Happy"}
 TR = {"Angry": "Kızgın", "Calm": "Sakin", "Happy": "Mutlu", "Sad": "Üzgün"}
-CODE_NAMES = {1: "1 (nötr?)", 2: "2 Sakin", 3: "3 Mutlu", 4: "4 (üzgün?)", 5: "5 Kızgın",
-              6: "6 (korku?)", 7: "7 İğrenme", 8: "8 Şaşkınlık"}
+CODE_NAMES = {1: "1 Nötr", 2: "2 Sakin", 3: "3 Mutlu", 4: "4 Üzgün", 5: "5 Kızgın",
+              6: "6 Korku", 7: "7 İğrenme", 8: "8 Şaşkınlık"}
 
 
 def load_all(feature: str):
