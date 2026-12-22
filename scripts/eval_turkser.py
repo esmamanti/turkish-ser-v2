@@ -19,6 +19,11 @@ Scenario B1, train and test on TURK-SER only (Whisper@12 + LogReg, C by inner Gr
                          can be in train and test)
   The gap between the two shows how much of a random-split score comes from known speakers.
 
+Scenario C, the reverse of A: train on all of TURK-SER (4 classes), test on TurEV. Scored on the
+5 TurEV test speakers of the LOSO split (1157 has only Angry and Sad, so it is left out, as in
+LOSO), next to the TurEV LOSO results of the TurEV-trained model. The model is saved as
+models/turkser_whisper_small-12.joblib, so eval_testset.py can test it on the real clips too.
+
 Scenario B2 needs no new code:
     python scripts/train_multicorpus.py --extra meld turkser
 
@@ -26,7 +31,7 @@ Scenario B2 needs no new code:
     python scripts/extract_features.py --config configs/turkser_all.yaml --feature whisper_small --loudness-norm --device cuda
     python scripts/eval_turkser.py
 
-Outputs in results/turkser/: senaryo_a.csv, kod_kontrol.csv, senaryo_b1.csv
+Outputs in results/turkser/: senaryo_a.csv, kod_kontrol.csv, senaryo_b1.csv, senaryo_c.csv
 """
 import argparse
 import sys
@@ -45,6 +50,7 @@ from sklearn.preprocessing import StandardScaler
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "src"))
+from predict import load_cached  # noqa: E402
 from train_eval import select_layers, speaker_normalize  # noqa: E402
 from ser.dataset import read_manifest  # noqa: E402
 
@@ -95,8 +101,10 @@ def scenario_a(df, X, out: Path) -> None:
     Xn = speaker_normalize(X, spk, four)  # reference: each speaker's own 4-class clips
     Xn_all = speaker_normalize(X, spk, np.ones(len(df), dtype=bool))  # for the code check: all 8 codes
     rows, check = [], None
+    # models that saw TURK-SER in training would be tested on their own training data: skipped
     models = sorted(p for p in (ROOT / "models").glob("*.joblib")
-                    if joblib.load(p).get("feature") == "whisper_small@12")
+                    if joblib.load(p).get("feature") == "whisper_small@12"
+                    and "turkser" not in joblib.load(p).get("trained_on", []) and "turkser" not in p.stem)
     for p in models:
         b = joblib.load(p)
         for kind, model, feats in (("global", b["global_model"], X), ("spknorm", b["speaker_model"], Xn)):
@@ -148,19 +156,57 @@ def scenario_b1(df, X, out: Path) -> None:
     print(b.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
 
 
+def scenario_c(df, X, out: Path, feature: str) -> None:
+    four = df.label.isin(LABELS).to_numpy()
+    Xs, ys, spk = X[four], df.label.to_numpy()[four], df.speaker.to_numpy()[four]
+    Xs_n = speaker_normalize(Xs, spk, np.ones(len(ys), dtype=bool))
+    print("  global model eğitiliyor...")
+    m_glob = fit_logreg(Xs, ys, spk)
+    print("  konuşmacı normalizasyonlu model eğitiliyor...")
+    m_spk = fit_logreg(Xs_n, ys, spk)
+    path = ROOT / "models" / f"turkser_{feature.replace('@', '-')}.joblib"
+    joblib.dump({"feature": feature, "sr": 16000, "labels": LABELS, "global_model": m_glob,
+                 "speaker_model": m_spk, "trained_on": ["turkser"]}, path)
+
+    cfg = yaml.safe_load(open(ROOT / "configs" / "turev.yaml", encoding="utf-8"))
+    tv = read_manifest(ROOT / cfg["manifest"])
+    Xt = load_cached(cfg, feature, tv)
+    yt, st = tv.label.to_numpy(), tv.speaker.astype(str).to_numpy()
+    Xt_n = speaker_normalize(Xt, st, np.ones(len(yt), dtype=bool))
+    test = ~np.isin(st, [str(s) for s in cfg.get("train_only_speakers", [])])
+    rows = []
+    for kind, m, feats in (("global", m_glob, Xt), ("spknorm", m_spk, Xt_n)):
+        yp = m.predict(feats)
+        per_spk = {f"F1_{s}": f1_score(yt[st == s], yp[st == s], labels=LABELS, average="macro")
+                   for s in sorted(set(st[test]))}
+        rows.append({"eğitim": "TURK-SER (tamamı)", "test": "TurEV (5 konuşmacı)", "mod": kind,
+                     **scores(yt[test], yp[test]), **per_spk})
+    c = pd.DataFrame(rows)
+    c.to_csv(out / "senaryo_c.csv", index=False)
+    print(f"\n== Senaryo C: TURK-SER ile eğit ({len(ys)} klip), TurEV'de test ({int(test.sum())} klip, "
+          f"{len(set(st[test]))} konuşmacı)")
+    print(c.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    print("  karşılaştırma: TurEV LOSO (TurEV ile eğitim) normalizasyonsuz 0.543, konuşmacı norm. ≈0.67")
+    print(f"  model -> {path.relative_to(ROOT)}  (dizi klipleri için: python scripts/eval_testset.py --set dev "
+          f"--device cuda --model {path.relative_to(ROOT).as_posix()})")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--feature", default="whisper_small@12")
-    ap.add_argument("--only", choices=["a", "b1"], help="run one scenario")
+    ap.add_argument("--only", choices=["a", "b1", "c"], help="run one scenario")
     args = ap.parse_args()
     out = ROOT / "results" / "turkser"
     out.mkdir(parents=True, exist_ok=True)
     df, X = load_all(args.feature)
-    if args.only != "b1":
+    if args.only in (None, "a"):
         scenario_a(df, X, out)
-    if args.only != "a":
+    if args.only in (None, "b1"):
         print("\n== Senaryo B1 hesaplanıyor...")
         scenario_b1(df, X, out)
+    if args.only in (None, "c"):
+        print("\n== Senaryo C hesaplanıyor...")
+        scenario_c(df, X, out, args.feature)
     print(f"\n-> {out.relative_to(ROOT)}")
 
 
