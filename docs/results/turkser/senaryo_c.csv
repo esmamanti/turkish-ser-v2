@@ -1,0 +1,3 @@
+eğitim,test,mod,macro_f1,accuracy,arousal_acc,recall_Kızgın,recall_Sakin,recall_Mutlu,recall_Üzgün,F1_1234,F1_1358,F1_1984,F1_6783,F1_7895
+TURK-SER (tamamı),TurEV (5 konuşmacı),global,0.437,0.461,0.708,0.871,0.338,0.448,0.183,0.52,0.401,0.461,0.388,0.347
+TURK-SER (tamamı),TurEV (5 konuşmacı),spknorm,0.58,0.573,0.791,0.62,0.525,0.664,0.495,0.591,0.585,0.69,0.513,0.501

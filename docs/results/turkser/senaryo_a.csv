@@ -1,0 +1,15 @@
+özellik,model,mod,macro_f1,accuracy,arousal_acc,recall_Kızgın,recall_Sakin,recall_Mutlu,recall_Üzgün
+whisper_small@12,multi_meld+cremad_whisper_small-12,spknorm,0.695,0.693,0.867,0.76,0.504,0.815,0.736
+whisper_small@12,multi_meld_whisper_small-12,spknorm,0.662,0.66,0.844,0.776,0.483,0.745,0.675
+whisper_small@12,turev_aug_whisper_small-12,spknorm,0.658,0.654,0.857,0.767,0.571,0.752,0.539
+whisper_small@12,turev_whisper_small-12,spknorm,0.651,0.648,0.859,0.741,0.59,0.755,0.512
+whisper_small@12,multi_meld+shemo_whisper_small-12,spknorm,0.649,0.648,0.828,0.773,0.455,0.739,0.671
+whisper_small@12,multi_meld+cremad_whisper_small-12,global,0.38,0.4,0.665,0.17,0.182,0.401,0.932
+whisper_small@12,multi_meld_whisper_small-12,global,0.356,0.391,0.678,0.183,0.086,0.478,0.919
+whisper_small@12,multi_meld+shemo_whisper_small-12,global,0.276,0.336,0.615,0.035,0.088,0.379,0.936
+whisper_small@12,turev_whisper_small-12,global,0.262,0.321,0.601,0.079,0.101,0.21,0.986
+whisper_small@12,turev_aug_whisper_small-12,global,0.244,0.311,0.603,0.069,0.036,0.255,0.99
+whisper_small@all,fusion_meld_whisper_small-all,spknorm,0.649,0.652,0.831,0.801,0.382,0.777,0.712
+whisper_small@all,fusion_meld_whisper_small-all,global,0.449,0.468,0.748,0.442,0.099,0.561,0.881
+whisper_small_lora_meld@12,multi_meld_whisper_small_lora_meld-12,spknorm,0.643,0.637,0.825,0.729,0.416,0.691,0.769
+whisper_small_lora_meld@12,multi_meld_whisper_small_lora_meld-12,global,0.404,0.41,0.661,0.271,0.221,0.309,0.915

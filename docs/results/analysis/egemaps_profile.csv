@@ -1,0 +1,17 @@
+,Kızgın,Sakin,Mutlu,Üzgün
+Perde ortalaması,-0.31,-0.22,0.4,0.21
+Perde aralığı,-0.06,-0.07,-0.08,0.17
+Perde değişkenliği,-0.1,0.03,-0.14,0.18
+Ses yüksekliği değişkenliği,-0.02,-0.04,0.6,-0.39
+Ses yüksekliği yükselme hızı,0.24,-0.09,-0.04,-0.13
+Jitter,-0.02,-0.03,-0.0,0.05
+Shimmer,-0.18,0.16,-0.04,0.07
+HNR (harmonik/gürültü),-0.35,-0.01,0.15,0.25
+H1-H2 (nefeslilik),-0.17,0.0,0.03,0.14
+Alpha oranı,0.37,-0.21,0.05,-0.23
+Hammarberg indeksi,-0.37,0.18,-0.12,0.3
+Spektral eğim 0-500 Hz,0.17,0.04,0.1,-0.28
+Spektral akı,0.35,-0.17,0.11,-0.3
+F1 frekansı,0.09,-0.35,0.03,0.18
+Sesli bölüm / sn,0.04,0.07,-0.17,0.01
+Sesli bölüm uzunluğu,-0.16,-0.01,0.14,0.06

@@ -1,0 +1,8 @@
+group,n_features,emotion4_drop,emotion4_std,arousal_drop,arousal_std,valence_drop,valence_std
+Perde (F0),10,0.07,0.053,0.031,0.02,0.019,0.025
+Ses yüksekliği,11,0.098,0.044,0.144,0.077,0.025,0.024
+Ses kalitesi,10,0.001,0.023,0.015,0.011,-0.019,0.032
+Formantlar,18,0.02,0.018,0.017,0.009,0.014,0.032
+Spektral denge,17,0.025,0.036,0.019,0.021,-0.005,0.038
+MFCC,16,0.007,0.016,0.016,0.013,-0.011,0.03
+Ritim / tempo,6,0.012,0.01,0.015,0.008,-0.004,0.009

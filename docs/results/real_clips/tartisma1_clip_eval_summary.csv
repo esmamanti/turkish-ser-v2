@@ -1,0 +1,7 @@
+audio,model,grouping,accuracy,macro_f1
+tartisma1_demucs,whisper_small-12,global,0.6666666666666666,0.5555555555555556
+tartisma1_demucs,whisper_small-12,rttm:tartisma1,0.25,0.3333333333333333
+tartisma1_demucs,whisper_small-12,rttm:tartisma1_demucs,0.25,0.3333333333333333
+tartisma1_demucs,whisper_small-12,rttm:tartisma1_demucs_pyannote,0.16666666666666666,0.2222222222222222
+tartisma1_demucs,whisper_small-12,oracle,0.08333333333333333,0.14285714285714285
+tartisma1_demucs,whisper_small-12,rttm:tartisma1_pyannote,0.08333333333333333,0.125

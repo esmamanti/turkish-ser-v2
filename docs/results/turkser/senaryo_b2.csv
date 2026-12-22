@@ -1,0 +1,7 @@
+eğitim,özellik,C,macro_f1,macro_f1_std,accuracy,arousal_acc,recall_Kızgın,recall_Sakin,recall_Mutlu,recall_Üzgün
+yalnız TURK-SER,normalizasyonsuz,0.01,0.708,0.015,0.705,0.858,0.772,0.633,0.781,0.639
+TURK-SER + TurEV,normalizasyonsuz,0.01,0.675,0.025,0.674,0.841,0.723,0.618,0.79,0.559
+TURK-SER + TurEV + MELD,normalizasyonsuz,0.001,0.645,0.018,0.638,0.835,0.705,0.469,0.685,0.734
+yalnız TURK-SER,konuşmacı norm.,0.001,0.804,0.025,0.803,0.921,0.863,0.706,0.895,0.766
+TURK-SER + TurEV,konuşmacı norm.,0.01,0.791,0.035,0.789,0.93,0.871,0.703,0.885,0.71
+TURK-SER + TurEV + MELD,konuşmacı norm.,0.001,0.775,0.025,0.775,0.915,0.888,0.581,0.869,0.805

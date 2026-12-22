@@ -36,7 +36,7 @@ real-clip test come from the existing scripts:
     python scripts/extract_features.py --config configs/turkser_all.yaml --feature whisper_small --loudness-norm --device cuda
     python scripts/eval_turkser.py
 
-Outputs in results/turkser/: senaryo_a.csv, kod_kontrol.csv, senaryo_b1.csv, senaryo_b2.csv, senaryo_c.csv
+Outputs in results/turkser/: senaryo_a_<feature>.csv, kod_kontrol.csv, senaryo_b1.csv, senaryo_b2.csv, senaryo_c.csv
 """
 import argparse
 import sys
@@ -120,7 +120,7 @@ def scenario_a(df, X, out: Path, feature: str = "whisper_small@12") -> None:
             check = pd.crosstab(df.code.map(CODE_NAMES), pd.Series(yp_check, name="tahmin").map(TR),
                                 normalize="index").round(2)
     a = pd.DataFrame(rows).sort_values("macro_f1", ascending=False)
-    a.to_csv(out / "senaryo_a.csv", index=False)
+    a.to_csv(out / f"senaryo_a_{feature.replace('@', '-')}.csv", index=False)  # one file per feature
     print(f"\n== Senaryo A: kayıtlı modeller TURK-SER'de ({int(four.sum())} klip, "
           f"{df[four].speaker.nunique()} konuşmacı, yeniden eğitim yok)")
     print(a.to_string(index=False, float_format=lambda v: f"{v:.3f}"))

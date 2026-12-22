@@ -1,0 +1,5 @@
+bölme,özellik,macro_f1,macro_f1_std,accuracy,arousal_acc,recall_Kızgın,recall_Sakin,recall_Mutlu,recall_Üzgün
+konuşmacıdan bağımsız,normalizasyonsuz,0.701,0.022,0.698,0.854,0.768,0.625,0.771,0.632
+konuşmacıdan bağımsız,konuşmacı norm.,0.802,0.023,0.8,0.928,0.877,0.705,0.901,0.735
+rastgele (makaledeki gibi),normalizasyonsuz,0.733,0.039,0.73,0.882,0.82,0.621,0.841,0.658
+rastgele (makaledeki gibi),konuşmacı norm.,0.802,0.025,0.799,0.929,0.874,0.714,0.888,0.736

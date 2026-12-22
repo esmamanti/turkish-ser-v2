@@ -1,0 +1,10 @@
+best,other,diff_macro_f1,ci95,p_diff_le_0
+egemaps_spknorm_svm_arousal,egemaps+emotion2vec_norm_spknorm_logreg_arousal,0.035,"[0.012, 0.058]",0.002
+egemaps_spknorm_svm_arousal,egemaps+emotion2vec_norm_spknorm_svm+logreg_late_arousal,0.047,"[0.024, 0.070]",0.0
+egemaps_spknorm_svm_arousal,emotion2vec_spknorm_logreg_arousal,0.062,"[0.037, 0.087]",0.0
+egemaps_spknorm_svm_arousal,emotion2vec_norm_spknorm_logreg_arousal,0.063,"[0.038, 0.088]",0.0
+egemaps_spknorm_svm_arousal,emotion2vec_spknorm-skewed20-s0_logreg_arousal,0.103,"[0.076, 0.129]",0.0
+egemaps_spknorm_svm_arousal,emotion2vec_logreg_arousal,0.113,"[0.086, 0.140]",0.0
+egemaps_spknorm_svm_arousal,egemaps_norm_spknorm_svm_arousal,0.13,"[0.107, 0.153]",0.0
+egemaps_spknorm_svm_arousal,egemaps_svm_arousal,0.132,"[0.109, 0.155]",0.0
+egemaps_spknorm_svm_arousal,egemaps_majority_arousal,0.422,"[0.395, 0.450]",0.0

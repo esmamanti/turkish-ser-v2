@@ -1,0 +1,11 @@
+experiment,feature,model,loudness_norm,speaker_norm,macro_f1,macro_f1_std,uar,uar_std,pooled_macro_f1,ci95,recall_High,recall_Low
+egemaps_spknorm_svm_arousal,egemaps,svm,False,True,0.837,0.106,0.841,0.106,0.837,"[0.819, 0.855]",0.86,0.82
+egemaps+emotion2vec_norm_spknorm_logreg_arousal,"egemaps,emotion2vec",logreg,True,True,0.796,0.119,0.798,0.116,0.802,"[0.781, 0.822]",0.8,0.8
+egemaps+emotion2vec_norm_spknorm_svm+logreg_late_arousal,"egemaps,emotion2vec","svm,logreg",True,True,0.784,0.133,0.787,0.128,0.79,"[0.768, 0.809]",0.8,0.78
+emotion2vec_spknorm_logreg_arousal,emotion2vec,logreg,False,True,0.77,0.102,0.771,0.099,0.775,"[0.754, 0.796]",0.78,0.77
+emotion2vec_norm_spknorm_logreg_arousal,emotion2vec,logreg,True,True,0.769,0.102,0.771,0.1,0.774,"[0.753, 0.795]",0.78,0.77
+emotion2vec_spknorm-skewed20-s0_logreg_arousal,emotion2vec,logreg,False,True,0.726,0.082,0.731,0.083,0.735,"[0.713, 0.758]",0.68,0.78
+emotion2vec_logreg_arousal,emotion2vec,logreg,False,False,0.7,0.187,0.732,0.133,0.724,"[0.702, 0.746]",0.72,0.73
+egemaps_norm_spknorm_svm_arousal,egemaps,svm,True,True,0.701,0.117,0.705,0.111,0.707,"[0.684, 0.727]",0.72,0.7
+egemaps_svm_arousal,egemaps,svm,False,False,0.675,0.158,0.716,0.119,0.705,"[0.683, 0.728]",0.83,0.59
+egemaps_majority_arousal,egemaps,majority,False,False,0.324,0.02,0.5,0.0,0.415,"[0.392, 0.438]",0.14,0.8

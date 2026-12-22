@@ -1,6 +1,6 @@
 # Data and outputs stay local (license + size)
 data/
-results/
+/results/
 
 # Python
 __pycache__/
