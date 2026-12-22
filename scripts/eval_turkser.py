@@ -24,14 +24,19 @@ Scenario C, the reverse of A: train on all of TURK-SER (4 classes), test on TurE
 LOSO), next to the TurEV LOSO results of the TurEV-trained model. The model is saved as
 models/turkser_whisper_small-12.joblib, so eval_testset.py can test it on the real clips too.
 
-Scenario B2 needs no new code:
+Scenario B2, TURK-SER plus the other corpora: the same 5 speaker folds as B1; each fold trains on
+the TURK-SER train speakers alone, + TurEV, and + TurEV + MELD, and tests on the held-out
+TURK-SER speakers. C is chosen once per setting on the first fold (inner GroupKFold over
+corpus:speaker) and reused. The final TurEV + MELD + TURK-SER model, its TurEV LOSO check and the
+real-clip test come from the existing scripts:
     python scripts/train_multicorpus.py --extra meld turkser
+    python scripts/eval_testset.py --set dev --device cuda --model models/multi_meld+turkser_whisper_small-12.joblib
 
     python scripts/prepare_extra.py turkser
     python scripts/extract_features.py --config configs/turkser_all.yaml --feature whisper_small --loudness-norm --device cuda
     python scripts/eval_turkser.py
 
-Outputs in results/turkser/: senaryo_a.csv, kod_kontrol.csv, senaryo_b1.csv, senaryo_c.csv
+Outputs in results/turkser/: senaryo_a.csv, kod_kontrol.csv, senaryo_b1.csv, senaryo_b2.csv, senaryo_c.csv
 """
 import argparse
 import sys
@@ -156,6 +161,53 @@ def scenario_b1(df, X, out: Path) -> None:
     print(b.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
 
 
+def load_corpus(name: str, feature: str):
+    cfg = yaml.safe_load(open(ROOT / "configs" / f"{name}.yaml", encoding="utf-8"))
+    d = read_manifest(ROOT / cfg["manifest"])
+    return load_cached(cfg, feature, d), d.label.to_numpy(), (name + ":" + d.speaker.astype(str)).to_numpy()
+
+
+def pick_c(X, y, groups):
+    est = make_pipeline(StandardScaler(), LogisticRegression(max_iter=3000, class_weight="balanced"))
+    search = GridSearchCV(est, {"logisticregression__C": [0.001, 0.01, 0.1, 1]}, scoring="f1_macro",
+                          cv=GroupKFold(n_splits=4), n_jobs=-1)
+    return search.fit(X, y, groups=groups).best_params_["logisticregression__C"]
+
+
+def scenario_b2(df, X, out: Path, feature: str) -> None:
+    four = df.label.isin(LABELS).to_numpy()
+    Xs, ys = X[four], df.label.to_numpy()[four]
+    gs = ("turkser:" + df.speaker.astype(str)).to_numpy()[four]
+    extra = {name: load_corpus(name, feature) for name in ("turev", "meld")}
+    settings = {"yalnız TURK-SER": [], "TURK-SER + TurEV": ["turev"], "TURK-SER + TurEV + MELD": ["turev", "meld"]}
+    folds = list(GroupKFold(n_splits=5).split(Xs, ys, gs))
+    rows = []
+    for norm in ("normalizasyonsuz", "konuşmacı norm."):
+        def prep(Xp, groups):
+            return speaker_normalize(Xp, groups, np.ones(len(Xp), dtype=bool)) if norm != "normalizasyonsuz" else Xp
+        S = prep(Xs, gs)
+        E = {k: (prep(v[0], v[2]), v[1], v[2]) for k, v in extra.items()}
+        for setting, names in settings.items():
+            C, per = None, []
+            for i, (tr, te) in enumerate(folds):
+                Xtr = np.vstack([S[tr]] + [E[n][0] for n in names])
+                ytr = np.concatenate([ys[tr]] + [E[n][1] for n in names])
+                gtr = np.concatenate([gs[tr]] + [E[n][2] for n in names])
+                if C is None:
+                    C = pick_c(Xtr, ytr, gtr)
+                m = make_pipeline(StandardScaler(), LogisticRegression(C=C, max_iter=3000, class_weight="balanced"))
+                m.fit(Xtr, ytr)
+                per.append(scores(ys[te], m.predict(S[te])))
+                print(f"  {norm:17s} {setting:24s} kat {i + 1}/5: {per[-1]['macro_f1']:.3f}", flush=True)
+            d = pd.DataFrame(per)
+            rows.append({"eğitim": setting, "özellik": norm, "C": C, "macro_f1": d.macro_f1.mean(),
+                         "macro_f1_std": d.macro_f1.std(), **{k: d[k].mean() for k in d.columns if k != "macro_f1"}})
+    b = pd.DataFrame(rows)
+    b.to_csv(out / "senaryo_b2.csv", index=False)
+    print(f"\n== Senaryo B2: test = görülmemiş TURK-SER konuşmacıları ({len(ys)} klip, 5 kat)")
+    print(b.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+
+
 def scenario_c(df, X, out: Path, feature: str) -> None:
     four = df.label.isin(LABELS).to_numpy()
     Xs, ys, spk = X[four], df.label.to_numpy()[four], df.speaker.to_numpy()[four]
@@ -194,7 +246,7 @@ def scenario_c(df, X, out: Path, feature: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--feature", default="whisper_small@12")
-    ap.add_argument("--only", choices=["a", "b1", "c"], help="run one scenario")
+    ap.add_argument("--only", choices=["a", "b1", "b2", "c"], help="run one scenario")
     args = ap.parse_args()
     out = ROOT / "results" / "turkser"
     out.mkdir(parents=True, exist_ok=True)
@@ -204,6 +256,9 @@ def main() -> None:
     if args.only in (None, "b1"):
         print("\n== Senaryo B1 hesaplanıyor...")
         scenario_b1(df, X, out)
+    if args.only in (None, "b2"):
+        print("\n== Senaryo B2 hesaplanıyor (birkaç dakika sürebilir)...")
+        scenario_b2(df, X, out, args.feature)
     if args.only in (None, "c"):
         print("\n== Senaryo C hesaplanıyor...")
         scenario_c(df, X, out, args.feature)
