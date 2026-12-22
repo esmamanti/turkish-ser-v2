@@ -8,6 +8,10 @@ Same data and tests as the layer-12 LogReg so the two can be compared directly:
      (TURK-SER) pick up like any other model.
 The learned layer weights are printed, so we see which layers the model leans on.
 
+Weight decay (the L2 strength of the linear head) is chosen like C for the LogReg: inner
+GroupKFold over speakers, grid 0.01 / 0.03 / 0.1 / 0.3 (roughly the C = 0.1 ... 0.001 range).
+In LOSO it is chosen on the first fold's training data and reused for the other folds.
+
 Uses the cached features (data/features/*_whisper_small_norm.npz); no GPU needed.
 
     python scripts/layer_fusion.py
@@ -22,6 +26,7 @@ import joblib
 import numpy as np
 import yaml
 from sklearn.metrics import f1_score
+from sklearn.model_selection import GroupKFold
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -32,6 +37,7 @@ from ser.classifiers import LayerWeightedClassifier  # noqa: E402
 from ser.dataset import read_manifest, read_splits  # noqa: E402
 
 FEATURE = "whisper_small@all"
+WD_GRID = [0.01, 0.03, 0.1, 0.3]
 
 
 def load(name):
@@ -43,7 +49,8 @@ def load(name):
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--extra", nargs="*", default=["meld"])
-    ap.add_argument("--weight-decay", type=float, default=1e-3)
+    ap.add_argument("--weight-decay", type=float, nargs="*", default=WD_GRID,
+                    help="values to choose from by inner CV (one value = no search)")
     ap.add_argument("--epochs", type=int, default=300)
     ap.add_argument("--no-loso", action="store_true")
     args = ap.parse_args()
@@ -56,16 +63,32 @@ def main() -> None:
     is_t = np.arange(len(y)) < len(yt)
     tag = "+".join(args.extra) or "turev"
 
-    def model():
-        return LayerWeightedClassifier(weight_decay=args.weight_decay, epochs=args.epochs)
+    def model(wd):
+        return LayerWeightedClassifier(weight_decay=wd, epochs=args.epochs)
+
+    def pick_wd(Xp, yp, gp, label):
+        if len(args.weight_decay) == 1:
+            return args.weight_decay[0]
+        res = {}
+        for wd in args.weight_decay:
+            f1s = [f1_score(yp[te], model(wd).fit(Xp[tr], yp[tr]).predict(Xp[te]), average="macro")
+                   for tr, te in GroupKFold(n_splits=4).split(Xp, yp, gp)]
+            res[wd] = float(np.mean(f1s))
+        best = max(res, key=res.get)
+        print(f"  [{label}] iç CV: " + "  ".join(f"wd={k:g}: {v:.3f}" for k, v in res.items()) + f"  -> {best:g}",
+              flush=True)
+        return best
 
     if not args.no_loso:
         print("== TurEV LOSO, 13 katman ağırlıklı toplam (normalizasyonsuz)")
         res = {"sadece turev": [], f"turev+{tag}": []}
+        wds = {}
         for f in read_splits(ROOT / cfg["splits"]):
             test = is_t & np.isin(g, ["turev:" + s for s in f["test_speakers"]])
             for key, train in (("sadece turev", is_t & ~test), (f"turev+{tag}", ~test)):
-                m = model().fit(X[train], y[train])
+                if key not in wds:
+                    wds[key] = pick_wd(X[train], y[train], g[train], key)
+                m = model(wds[key]).fit(X[train], y[train])
                 res[key].append(f1_score(y[test], m.predict(X[test]), average="macro"))
             print(f"  {f['test_speakers'][0]}: sadece turev {res['sadece turev'][-1]:.3f} | "
                   f"turev+{tag} {res[f'turev+{tag}'][-1]:.3f}", flush=True)
@@ -74,9 +97,9 @@ def main() -> None:
         print("  karşılaştırma (katman 12 + LogReg): sadece turev 0.543, turev+meld 0.493")
 
     print(f"\n== Son model: TurEV + {tag}, tüm veri")
-    m_glob = model().fit(X, y)
+    m_glob = model(pick_wd(X, y, g, "global")).fit(X, y)
     Xn = speaker_normalize(X, g, np.ones(len(y), dtype=bool))
-    m_spk = model().fit(Xn, y)
+    m_spk = model(pick_wd(Xn, y, g, "konuşmacı norm.")).fit(Xn, y)
     w = m_glob.layer_weights_
     print("  öğrenilen katman ağırlıkları (0 = giriş, 12 = son):")
     print("   " + "  ".join(f"{i}:{v:.2f}" for i, v in enumerate(w)))
