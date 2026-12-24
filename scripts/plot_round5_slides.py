@@ -111,3 +111,30 @@ ax.set_ylim(0, 0.56)
 style(ax)
 ax.set_title("Doğal veriyle model en çok orta katmana (7) bakıyor", loc="left", color=TEXT, fontsize=12.5)
 save(fig, "slide_katman_agirliklari.png")
+
+
+# 6. All training-data choices on the real clips, TURK-SER included
+rows = [("Yalnız TurEV (önceki)", 0.49, GRAY),
+        ("TurEV + MELD", 0.75, BLUE),
+        ("TurEV + MELD + CREMA-D", 0.72, GRAY),
+        ("TurEV + MELD + ShEMO", 0.69, GRAY),
+        ("TurEV + MELD + TURK-SER", 0.66, ORANGE),
+        ("TurEV + MELD + metin", 0.66, GRAY),
+        ("emotion2vec+ (eğitimsiz)", 0.47, GRAY),
+        ("Yalnız TURK-SER", 0.28, ORANGE),
+        ('Hep "Üzgün" (referans)', 0.22, LIGHT)]
+fig, ax = plt.subplots(figsize=(8.5, 4.6), dpi=150)
+y = np.arange(len(rows))[::-1]
+ax.barh(y, [r[1] for r in rows], color=[r[2] for r in rows], height=0.62)
+for yi, (name, v, _) in zip(y, rows):
+    ax.text(v + 0.01, yi, f"{v:.2f}", va="center", fontsize=10, color=TEXT,
+            fontweight="bold" if name == "TurEV + MELD" else "normal")
+ax.set_yticks(y, [r[0] for r in rows])
+ax.set_xlim(0, 1)
+ax.set_xlabel("Macro-F1 (gerçek dizi klipleri, 60 satır)")
+style(ax, "x")
+handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in (BLUE, ORANGE, GRAY)]
+ax.legend(handles, ["En iyi", "TURK-SER ile", "Diğer denemeler"], frameon=False,
+          loc="upper left", bbox_to_anchor=(0, -0.13), ncol=3)
+ax.set_title("Hangi eğitim verisi gerçek konuşmada işe yaradı?", loc="left", color=TEXT, fontsize=12.5)
+save(fig, "slide_egitim_verisi.png")
