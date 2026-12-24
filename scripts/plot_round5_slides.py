@@ -138,3 +138,62 @@ ax.legend(handles, ["En iyi", "TURK-SER ile", "Diğer denemeler"], frameon=False
           loc="upper left", bbox_to_anchor=(0, -0.13), ncol=3)
 ax.set_title("Hangi eğitim verisi gerçek konuşmada işe yaradı?", loc="left", color=TEXT, fontsize=12.5)
 save(fig, "slide_egitim_verisi.png")
+
+
+# 7-8. Per-emotion recall tables as shaded grids
+def recall_grid(rows, cols, title, note, name, best):
+    vals = np.array([r[1] for r in rows], dtype=float)
+    fig, ax = plt.subplots(figsize=(1.6 * len(cols) + 3.4, 0.5 * len(rows) + 1.7), dpi=150)
+    cmap = plt.matplotlib.colors.LinearSegmentedColormap.from_list("b", ["#f4f8fd", "#257de0"])
+    ax.imshow(vals, cmap=cmap, vmin=0, vmax=1, aspect="auto")
+    for i in range(vals.shape[0]):
+        for j in range(vals.shape[1]):
+            v = vals[i, j]
+            ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=10.5,
+                    color="white" if v > 0.62 else TEXT, fontweight="bold" if rows[i][0] == best else "normal")
+    ax.set_xticks(range(len(cols)), cols, color=TEXT)
+    ax.xaxis.tick_top()
+    ax.set_yticks(range(len(rows)), [r[0] for r in rows], color=TEXT)
+    for t in ax.get_yticklabels():
+        if t.get_text() == best:
+            t.set_fontweight("bold")
+    ax.set_xticks(np.arange(-0.5, len(cols)), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(rows)), minor=True)
+    ax.grid(which="minor", color="white", lw=2)
+    ax.axvline(len(cols) - 1.5, color=TEXT2, lw=1.2)
+    ax.tick_params(length=0, which="both")
+    for s in ax.spines.values():
+        s.set_visible(False)
+    ax.set_title(title, loc="left", color=TEXT, fontsize=12.5, pad=28)
+    fig.text(0.01, 0.01, note, fontsize=9, color=TEXT2)
+    save(fig, name)
+
+
+recall_grid(
+    [("Yalnız TurEV", [0.65, 0.00, 0.90, 0.49]),
+     ("TurEV + MELD", [0.95, 0.45, 0.79, 0.75]),
+     ("TurEV + MELD + CREMA-D", [0.85, 0.45, 0.76, 0.72]),
+     ("TurEV + MELD + ShEMO", [0.65, 0.55, 0.86, 0.69]),
+     ("TurEV + MELD + TURK-SER", [0.95, 0.55, 0.52, 0.66]),
+     ("Yalnız TURK-SER", [0.25, 0.73, 0.10, 0.28]),
+     ("TurEV + MELD, 13 katman", [1.00, 0.36, 0.48, 0.59]),
+     ("TurEV + MELD, LoRA", [0.95, 0.73, 0.45, 0.65]),
+     ("emotion2vec+ (eğitimsiz)", [0.35, 0.55, 0.34, 0.47])],
+    ["Kızgın", "Sakin", "Üzgün", "Macro-F1"],
+    "Dizi klipleri: duygu bazında doğru bulma oranı (recall)",
+    "Müziksiz ses, 2 sn pencere, global model; 60 satır. Kliplerde mutlu sahne yok.",
+    "slide_duygu_dizi.png", "TurEV + MELD")
+
+recall_grid(
+    [("Yalnız TurEV", [0.74, 0.59, 0.76, 0.51, 0.65]),
+     ("TurEV + MELD", [0.78, 0.48, 0.75, 0.68, 0.66]),
+     ("TurEV + MELD + CREMA-D", [0.76, 0.50, 0.82, 0.74, 0.70]),
+     ("TurEV + MELD + ShEMO", [0.77, 0.46, 0.74, 0.67, 0.65]),
+     ("TurEV + MELD, 13 katman", [0.80, 0.38, 0.78, 0.71, 0.65]),
+     ("TurEV + MELD, LoRA", [0.73, 0.42, 0.69, 0.77, 0.64]),
+     ("Yalnız TURK-SER", [0.88, 0.71, 0.90, 0.73, 0.80]),
+     ("TURK-SER + TurEV + MELD", [0.89, 0.58, 0.87, 0.81, 0.78])],
+    ["Kızgın", "Sakin", "Mutlu", "Üzgün", "Macro-F1"],
+    "TURK-SER: duygu bazında doğru bulma oranı (recall)",
+    "Konuşmacı normalizasyonlu; TURK-SER ile eğitilenler görülmemiş konuşmacılarda test edildi (5 kat).",
+    "slide_duygu_turkser.png", "Yalnız TURK-SER")
