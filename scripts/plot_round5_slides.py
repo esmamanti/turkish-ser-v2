@@ -35,7 +35,9 @@ def grouped(ax, groups, series, colors, ymax=1.0, fmt="{:.2f}"):
     ax.set_xticks(x, groups)
     ax.set_ylim(0, ymax)
     style(ax)
-    ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0, -0.13), ncol=len(series))
+    # push the legend below the tallest (multi-line) group label
+    lines = max(g.count("\n") + 1 for g in groups)
+    ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0, -0.13 - 0.065 * max(0, lines - 2)), ncol=len(series))
 
 
 def save(fig, name):
@@ -47,23 +49,23 @@ def save(fig, name):
 
 # 1. Test type decides the winner: TURK-SER vs real clips
 fig, ax = plt.subplots(figsize=(9, 4.3), dpi=150)
-grouped(ax, ["Yalnız TurEV", "TurEV + MELD", "Yalnız TURK-SER", "TurEV + MELD\n+ TURK-SER"],
-        [("TURK-SER (okunan konuşma, 83 konuşmacı)", [0.65, 0.66, 0.80, 0.78]),
-         ("Dizi klipleri (doğal konuşma, 60 satır)", [0.49, 0.75, 0.28, 0.66])],
+grouped(ax, ["TurEV ile\neğitilen", "TurEV + MELD\nile eğitilen", "TURK-SER ile\neğitilen", "TurEV + MELD\n+ TURK-SER\nile eğitilen"],
+        [("Test: TURK-SER (okunan konuşma, 83 konuşmacı)", [0.65, 0.66, 0.80, 0.78]),
+         ("Test: Dizi klipleri (doğal konuşma, 60 satır)", [0.49, 0.75, 0.28, 0.66])],
         [GRAY, BLUE])
 ax.set_ylabel("Macro-F1")
-ax.set_title("Okunan konuşmada TURK-SER, doğal konuşmada MELD kazanıyor", loc="left", color=TEXT, fontsize=12.5)
+ax.set_title("Her test seti, kendine benzeyen veriyle eğitilen modelde en iyi", loc="left", color=TEXT, fontsize=12.5)
 save(fig, "slide_turkser_vs_dizi.png")
 
 # 2. Speaker normalization on TURK-SER
 fig, ax = plt.subplots(figsize=(8, 4.2), dpi=150)
-grouped(ax, ["Yalnız TurEV", "TurEV + MELD", "TurEV + MELD\n+ CREMA-D"],
+grouped(ax, ["TurEV ile\neğitilen", "TurEV + MELD\nile eğitilen", "TurEV + MELD\n+ CREMA-D\nile eğitilen"],
         [("Normalizasyonsuz", [0.26, 0.36, 0.38]), ("Konuşmacı normalizasyonlu", [0.65, 0.66, 0.70])],
         [LIGHT, BLUE])
 ax.axhline(0.25, color=TEXT2, lw=1, ls="--", label="Şans düzeyi ≈ 0.25")
-ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0, -0.13), ncol=3)
+ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0, -0.2), ncol=3)
 ax.set_ylabel("Macro-F1 (TURK-SER)")
-ax.set_title("TURK-SER'de konuşmacı normalizasyonu şart", loc="left", color=TEXT, fontsize=12.5)
+ax.set_title("TURK-SER testinde konuşmacı normalizasyonu şart", loc="left", color=TEXT, fontsize=12.5)
 save(fig, "slide_normalizasyon.png")
 
 # 3. Transfer between the two Turkish corpora
