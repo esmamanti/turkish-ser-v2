@@ -57,16 +57,29 @@ ax.set_ylabel("Macro-F1")
 ax.set_title("Her test seti, kendine benzeyen veriyle eğitilen modelde en iyi", loc="left", color=TEXT, fontsize=12.5)
 save(fig, "slide_turkser_vs_dizi.png")
 
-# 2. Speaker normalization on TURK-SER
-fig, ax = plt.subplots(figsize=(8, 4.2), dpi=150)
-grouped(ax, ["TurEV ile\neğitilen", "TurEV + MELD\nile eğitilen", "TurEV + MELD\n+ CREMA-D\nile eğitilen"],
-        [("Normalizasyonsuz", [0.26, 0.36, 0.38]), ("Konuşmacı normalizasyonlu", [0.65, 0.66, 0.70])],
-        [LIGHT, BLUE])
-ax.axhline(0.25, color=TEXT2, lw=1, ls="--", label="Şans düzeyi ≈ 0.25")
-ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0, -0.2), ncol=3)
-ax.set_ylabel("Macro-F1 (TURK-SER)")
-ax.set_title("TURK-SER testinde konuşmacı normalizasyonu şart", loc="left", color=TEXT, fontsize=12.5)
-save(fig, "slide_normalizasyon.png")
+# 2. Speaker normalization: same model (trained on TurEV), two test sets
+fig, axes = plt.subplots(1, 2, figsize=(9, 4.4), dpi=150, sharey=True)
+panels = [
+    ("TURK-SER testi", [0.26, 0.65], "Her konuşmacı bütün duyguları okuyor:\nkişinin ortalaması dengeli, normalizasyon işe yarıyor."),
+    ("Dizi klipleri testi", [0.49, 0.46], "Karakter sahne boyunca tek duyguda:\nkişinin ortalaması o duygu oluyor, normalizasyon bozuyor."),
+]
+for ax, (name, vals, note) in zip(axes, panels):
+    style(ax)
+    bars = ax.bar([0, 1], vals, width=0.6, color=[LIGHT, BLUE])
+    for x, v in zip([0, 1], vals):
+        ax.text(x, v + 0.02, f"{v:.2f}", ha="center", color=TEXT, fontsize=12, fontweight="bold" if x == 1 else "normal")
+    ax.set_xticks([0, 1], ["Normalizasyonsuz", "Konuşmacı\nnormalizasyonlu"])
+    ax.set_ylim(0, 1)
+    ax.set_title(name, color=TEXT, fontsize=12)
+    ax.text(0.5, -0.30, note, transform=ax.transAxes, ha="center", va="top", fontsize=9.5, color=TEXT2)
+axes[0].set_ylabel("Macro-F1")
+fig.suptitle("Konuşmacı normalizasyonu: TURK-SER'de büyük kazanç, dizide işe yaramıyor", x=0.02, ha="left",
+             color=TEXT, fontsize=12.5)
+fig.tight_layout()
+fig.text(0.02, -0.06, "Aynı model: Whisper-small katman 12 + lojistik regresyon, TurEV ile eğitildi.", fontsize=9, color=TEXT2)
+# notes sit below the axes, so save with a tight bbox instead of save()
+fig.savefig(OUT / "slide_normalizasyon.png", bbox_inches="tight", pad_inches=0.25)
+plt.close(fig)
 
 # 3. Transfer between the two Turkish corpora
 fig, ax = plt.subplots(figsize=(8, 4.2), dpi=150)
